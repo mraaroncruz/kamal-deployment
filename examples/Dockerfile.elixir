@@ -1,0 +1,66 @@
+# Example Dockerfile for Elixir/Phoenix applications
+FROM elixir:1.15-alpine AS builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    build-base \
+    npm \
+    git \
+    python3
+
+# Prepare build dir
+WORKDIR /app
+
+# Install hex + rebar
+RUN mix local.hex --force && \
+    mix local.rebar --force
+
+# Set build ENV
+ENV MIX_ENV=prod
+
+# Install mix dependencies
+COPY mix.exs mix.lock ./
+RUN mix deps.get --only $MIX_ENV && \
+    mix deps.compile
+
+# Build assets
+COPY assets/package.json assets/package-lock.json ./assets/
+RUN npm --prefix ./assets ci --progress=false --no-audit --loglevel=error
+
+COPY priv priv
+COPY assets assets
+RUN npm run --prefix ./assets build && \
+    mix assets.deploy
+
+# Compile and build release
+COPY lib lib
+COPY config config
+
+RUN mix compile && \
+    mix release
+
+# Production image
+FROM alpine:3.18
+
+RUN apk add --no-cache \
+    openssl \
+    ncurses-libs \
+    libstdc++ \
+    libgcc
+
+WORKDIR /app
+
+# Create non-root user
+RUN addgroup -g 1001 -S app && \
+    adduser -S app -u 1001
+
+# Copy release from builder
+COPY --from=builder --chown=app:app /app/_build/prod/rel/myapp ./
+
+USER app
+
+EXPOSE 4000
+
+ENV HOME=/app
+
+CMD ["bin/myapp", "start"]

@@ -1,0 +1,10 @@
+/var/log/app/*.log {
+    daily
+    missingok
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    create 0640 app app
+    sharedscripts
+}

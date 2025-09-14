@@ -1,0 +1,96 @@
+# Kamal 2.0 deployment configuration
+service: myapp
+
+# Docker image configuration
+# Using GitHub Container Registry (ghcr.io)
+image: ghcr.io/yourusername/myapp
+
+# Default server configuration (will be overridden by destinations)
+servers:
+  web:
+    hosts:
+      - 127.0.0.1
+
+# Docker registry configuration
+# For GitHub Container Registry
+registry:
+  server: ghcr.io
+  username: yourusername
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+# Environment variables (common across all environments)
+env:
+  clear:
+    PORT: 3000
+  secret:
+    - DATABASE_URL
+    - SECRET_KEY_BASE
+
+# Builder configuration
+builder:
+  context: .
+  dockerfile: Dockerfile
+  arch: amd64
+
+# Proxy configuration (kamal-proxy)
+proxy:
+  host: myapp.local
+  app_port: 3000
+  healthcheck:
+    path: /health
+    interval: 3
+    timeout: 3
+
+# Asset bridging (if you have static assets)
+# asset_path: /app/public
+
+# SSH configuration
+ssh:
+  user: root
+
+# Deployment configuration
+deploy_timeout: 30
+readiness_delay: 5
+drain_timeout: 30
+
+# Accessories (common services)
+accessories:
+  postgres:
+    image: postgres:16-alpine
+    host: 127.0.0.1 # Will be overridden in destinations
+    port: 5432
+    env:
+      clear:
+        POSTGRES_USER: postgres
+      secret:
+        - POSTGRES_PASSWORD
+        - POSTGRES_DB
+    directories:
+      - postgres-data:/var/lib/postgresql/data
+
+  prometheus:
+    image: prom/prometheus:latest
+    host: 127.0.0.1 # Will be overridden in destinations
+    port: 9090
+    env:
+      clear:
+        PROMETHEUS_RETENTION_TIME: 30d
+    files:
+      - config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    directories:
+      - prometheus-data:/prometheus
+    cmd: "--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --web.console.libraries=/usr/share/prometheus/console_libraries --web.console.templates=/usr/share/prometheus/consoles"
+
+  grafana:
+    image: grafana/grafana:latest
+    host: 127.0.0.1 # Will be overridden in destinations
+    port: 3000
+    env:
+      clear:
+        GF_SECURITY_ADMIN_USER: admin
+      secret:
+        - GF_SECURITY_ADMIN_PASSWORD
+    directories:
+      - grafana-data:/var/lib/grafana
+      - grafana-config:/etc/grafana

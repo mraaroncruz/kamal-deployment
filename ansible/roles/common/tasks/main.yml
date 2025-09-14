@@ -1,0 +1,77 @@
+---
+- name: Run apt update
+  apt: 
+    update_cache: yes 
+    cache_valid_time: 3600
+
+- name: Install common packages
+  apt:
+    name:
+      - curl
+      - wget
+      - git
+      - vim
+      - htop
+      - net-tools
+      - ufw
+      - fail2ban
+    state: present
+
+- name: Configure fail2ban
+  template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+  notify: restart fail2ban
+
+- name: Start and enable fail2ban
+  systemd:
+    name: fail2ban
+    state: started
+    enabled: yes
+
+- name: Allow SSH in UFW
+  ufw:
+    rule: allow
+    name: OpenSSH
+
+- name: Allow HTTP/HTTPS in UFW
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  with_items:
+    - "80"
+    - "443"
+
+- name: Allow monitoring ports in UFW (if enabled)
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  with_items:
+    - "9090"  # Prometheus
+    - "3000"  # Grafana
+  when: monitoring_enabled | default(true)
+
+- name: Enable UFW on private network
+  ufw:
+    rule: allow
+    from: 10.0.0.0/16
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+
+- name: Create app user
+  user:
+    name: app
+    shell: /bin/bash
+    groups: docker
+    append: yes
+
+- name: Set authorized key for app user
+  authorized_key:
+    user: app
+    state: present
+    key: "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/id_rsa.pub') }}"
+  when: ansible_env.HOME is defined

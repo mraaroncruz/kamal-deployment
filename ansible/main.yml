@@ -1,0 +1,39 @@
+---
+- name: Common Setup
+  hosts: all
+  become: yes
+  gather_facts: yes
+  tags:
+    - common
+  roles:
+    - common
+    - docker
+
+- name: Application Servers
+  hosts: app
+  become: yes
+  gather_facts: yes
+  tags:
+    - app
+    - web
+  roles:
+    - web
+
+- name: Database Servers
+  hosts: data
+  become: yes
+  gather_facts: yes
+  tags:
+    - data
+    - database
+  roles:
+    - data
+
+- name: Monitoring Setup
+  hosts: monitoring
+  become: yes
+  gather_facts: yes
+  tags:
+    - monitoring
+  roles:
+    - monitoring

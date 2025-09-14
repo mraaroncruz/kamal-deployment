@@ -1,0 +1,71 @@
+# Production environment configuration
+# This file extends config/deploy.yml
+
+# Production servers (from Terraform output)
+servers:
+  web:
+    hosts:
+      - PROD_APP_IP_HERE  # Replace with actual IP from terraform output
+
+# Proxy configuration for production
+proxy:
+  host: myapp.com
+  app_port: 3000
+  ssl: true # Enable automatic Let's Encrypt SSL
+  healthcheck:
+    path: /health
+    interval: 3
+    timeout: 3
+
+# Environment-specific variables
+env:
+  clear:
+    APP_HOST: myapp.com
+    PORT: 3000
+    ENVIRONMENT: production
+  secret:
+    - DATABASE_URL
+    - SECRET_KEY_BASE
+
+# Accessories override for production
+accessories:
+  postgres:
+    image: postgres:16-alpine
+    host: PROD_DB_IP_HERE  # Replace with actual IP (or use private IP)
+    port: 5432
+    env:
+      clear:
+        POSTGRES_USER: postgres
+        POSTGRES_DB: myapp_production
+      secret:
+        - POSTGRES_PASSWORD
+    directories:
+      - postgres-prod-data:/var/lib/postgresql/data
+
+  prometheus:
+    image: prom/prometheus:latest
+    host: PROD_APP_IP_HERE  # Replace with actual IP
+    port: 9090
+    env:
+      clear:
+        PROMETHEUS_RETENTION_TIME: 30d
+    files:
+      - config/prometheus.production.yml:/etc/prometheus/prometheus.yml:ro
+    directories:
+      - prometheus-prod-data:/prometheus
+    cmd: "--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --web.console.libraries=/usr/share/prometheus/console_libraries --web.console.templates=/usr/share/prometheus/consoles"
+
+  grafana:
+    image: grafana/grafana:latest
+    host: PROD_APP_IP_HERE  # Replace with actual IP
+    port: 3000
+    env:
+      clear:
+        GF_SECURITY_ADMIN_USER: admin
+        GF_SERVER_ROOT_URL: https://myapp.com:3000
+        GF_SERVER_DOMAIN: myapp.com
+      secret:
+        - GF_SECURITY_ADMIN_PASSWORD
+    directories:
+      - grafana-prod-data:/var/lib/grafana
+      - grafana-prod-config:/etc/grafana

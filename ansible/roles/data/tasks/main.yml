@@ -1,0 +1,27 @@
+---
+- name: Install PostgreSQL client
+  apt:
+    name: postgresql-client
+    state: present
+
+- name: Create directory for database backups
+  file:
+    path: /var/backups/postgresql
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Setup database backup script
+  template:
+    src: backup-postgres.sh.j2
+    dest: /usr/local/bin/backup-postgres.sh
+    mode: '0755'
+
+- name: Setup daily database backup cron job
+  cron:
+    name: "Daily PostgreSQL backup"
+    minute: "0"
+    hour: "3"
+    job: "/usr/local/bin/backup-postgres.sh"
+    user: root

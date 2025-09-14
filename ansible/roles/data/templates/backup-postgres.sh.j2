@@ -1,0 +1,12 @@
+#!/bin/bash
+# PostgreSQL backup script
+
+BACKUP_DIR="/var/backups/postgresql"
+DATE=$(date +%Y%m%d_%H%M%S)
+DB_NAME="{{ project_name }}_{{ environment }}"
+
+# Create backup
+docker exec postgres pg_dump -U postgres ${DB_NAME} | gzip > ${BACKUP_DIR}/${DB_NAME}_${DATE}.sql.gz
+
+# Keep only last 7 days of backups
+find ${BACKUP_DIR} -name "${DB_NAME}_*.sql.gz" -mtime +7 -delete

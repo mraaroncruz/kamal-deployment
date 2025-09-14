@@ -1,0 +1,4 @@
+---
+web_local_ip: 10.0.1.2
+data_local_ip: 10.0.1.1
+# anal_local_ip: 10.0.0.4

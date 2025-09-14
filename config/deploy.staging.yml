@@ -1,0 +1,71 @@
+# Staging environment configuration
+# This file extends config/deploy.yml
+
+# Staging server (from Terraform output)
+servers:
+  web:
+    hosts:
+      - STAGING_IP_HERE  # Replace with actual IP from terraform output
+
+# Proxy configuration for staging
+proxy:
+  host: staging.myapp.com
+  app_port: 3000
+  ssl: true # Enable automatic Let's Encrypt SSL
+  healthcheck:
+    path: /health
+    interval: 3
+    timeout: 3
+
+# Environment-specific variables
+env:
+  clear:
+    APP_HOST: staging.myapp.com
+    PORT: 3000
+    ENVIRONMENT: staging
+  secret:
+    - DATABASE_URL
+    - SECRET_KEY_BASE
+
+# Accessories override for staging (all on same server)
+accessories:
+  postgres:
+    image: postgres:16-alpine
+    host: STAGING_IP_HERE  # Replace with actual IP
+    port: 5432
+    env:
+      clear:
+        POSTGRES_USER: postgres
+        POSTGRES_DB: myapp_staging
+      secret:
+        - POSTGRES_PASSWORD
+    directories:
+      - postgres-staging-data:/var/lib/postgresql/data
+
+  prometheus:
+    image: prom/prometheus:latest
+    host: STAGING_IP_HERE  # Replace with actual IP
+    port: 9090
+    env:
+      clear:
+        PROMETHEUS_RETENTION_TIME: 7d
+    files:
+      - config/prometheus.staging.yml:/etc/prometheus/prometheus.yml:ro
+    directories:
+      - prometheus-staging-data:/prometheus
+    cmd: "--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --web.console.libraries=/usr/share/prometheus/console_libraries --web.console.templates=/usr/share/prometheus/consoles"
+
+  grafana:
+    image: grafana/grafana:latest
+    host: STAGING_IP_HERE  # Replace with actual IP
+    port: 3000
+    env:
+      clear:
+        GF_SECURITY_ADMIN_USER: admin
+        GF_SERVER_ROOT_URL: https://staging.myapp.com:3000
+        GF_SERVER_DOMAIN: staging.myapp.com
+      secret:
+        - GF_SECURITY_ADMIN_PASSWORD
+    directories:
+      - grafana-staging-data:/var/lib/grafana
+      - grafana-staging-config:/etc/grafana
